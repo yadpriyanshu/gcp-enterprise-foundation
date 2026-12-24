@@ -1,0 +1,4 @@
+directory: [.]
+framework: [terraform, github_actions, secrets]
+skip-path: [.tools, .venv, .terraform]
+skip-download: true

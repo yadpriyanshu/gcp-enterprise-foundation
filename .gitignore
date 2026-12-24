@@ -1,0 +1,30 @@
+# Tools and caches
+.tools/
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.code-review-graph/
+.DS_Store
+
+# Terraform: state and plans must never be committed
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan*
+crash.log
+crash.*.log
+*.auto.tfvars
+terraform.tfvars
+
+# Credentials
+*.pem
+*credentials*.json
+*service-account*.json
+.env
+.env.*
+
+# Only root modules keep a provider lock file.
+modules/**/.terraform.lock.hcl

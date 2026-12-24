@@ -1,0 +1,16 @@
+# Optional. Uses the project's own pinned tools, so nothing else is downloaded.
+repos:
+  - repo: local
+    hooks:
+      - id: python
+        name: python checks
+        entry: make python
+        language: system
+        pass_filenames: false
+        files: \.(py|yaml|json|toml)$
+      - id: terraform-fmt
+        name: terraform fmt
+        entry: .tools/bin/terraform fmt -check -recursive modules bootstrap roots
+        language: system
+        pass_filenames: false
+        files: \.(tf|hcl)$
