@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:gcp-enterprise-foundation:schemas:v1:pipeline.json",
+  "title": "PipelineConfig",
+  "description": "Names the workflows need, produced by the bootstrap root. Never secrets.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["customer_id", "identity_project_id", "state_project_id", "workload_identity_provider"],
+  "properties": {
+    "customer_id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,18}[a-z0-9]$" },
+    "identity_project_id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$" },
+    "state_project_id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$" },
+    "workload_identity_provider": {
+      "type": "string",
+      "pattern": "^projects/[0-9]+/locations/global/workloadIdentityPools/[a-z0-9-]+/providers/[a-z0-9-]+$"
+    }
+  }
+}

@@ -1,0 +1,473 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:gcp-enterprise-foundation:schemas:v1:customer.json",
+  "title": "CustomerFoundation",
+  "description": "Customer choices only. Mandatory security controls are deliberately absent and unknown fields are rejected.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": { "const": "gcp-enterprise-foundation/v1" },
+    "kind": { "const": "CustomerFoundation" },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["customer_id", "customer_name", "framework_version"],
+      "properties": {
+        "customer_id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,18}[a-z0-9]$" },
+        "customer_name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "framework_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["organization", "regions", "projects", "network", "monitoring", "finops", "backup"],
+      "properties": {
+        "organization": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["organization_id", "directory_customer_id", "billing_account_id"],
+          "properties": {
+            "organization_id": { "type": "string", "pattern": "^[0-9]{6,20}$" },
+            "directory_customer_id": {
+              "description": "Google Workspace or Cloud Identity customer ID. Only its identities may receive access.",
+              "type": "string",
+              "pattern": "^C[0-9A-Za-z]{6,12}$"
+            },
+            "existing_policies": {
+              "description": "Organization policies already set when onboarding starts, so that they are adopted.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^(constraints/)?[a-zA-Z0-9.]+$" }
+            },
+            "billing_account_id": { "type": "string", "pattern": "^[A-Z0-9]{6}-[A-Z0-9]{6}-[A-Z0-9]{6}$" }
+          }
+        },
+        "regions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["primary", "allowed"],
+          "properties": {
+            "primary": { "$ref": "#/$defs/region" },
+            "allowed": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/region" } }
+          }
+        },
+        "hierarchy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "display_names": {
+              "description": "Other names for the five mandatory folders.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "security": { "$ref": "#/$defs/folder_name" },
+                "networking": { "$ref": "#/$defs/folder_name" },
+                "production": { "$ref": "#/$defs/folder_name" },
+                "nonproduction": { "$ref": "#/$defs/folder_name" },
+                "sandbox": { "$ref": "#/$defs/folder_name" }
+              }
+            },
+            "existing_folder_ids": {
+              "description": "Numeric IDs of mandatory folders that already exist. They are adopted instead of created, and must already sit directly under the organization.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "security": { "$ref": "#/$defs/folder_id" },
+                "networking": { "$ref": "#/$defs/folder_id" },
+                "production": { "$ref": "#/$defs/folder_id" },
+                "nonproduction": { "$ref": "#/$defs/folder_id" },
+                "sandbox": { "$ref": "#/$defs/folder_id" }
+              }
+            },
+            "additional_folders": {
+              "description": "Extra folders by permanent key.",
+              "type": "object",
+              "maxProperties": 50,
+              "propertyNames": { "pattern": "^[a-z][a-z0-9-]{1,28}[a-z0-9]$" },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["display_name"],
+                "properties": {
+                  "display_name": { "$ref": "#/$defs/folder_name" },
+                  "parent": { "enum": ["security", "networking", "production", "nonproduction", "sandbox"] },
+                  "existing_folder_id": { "$ref": "#/$defs/folder_id", "description": "Adopts an existing folder, which must already sit under this parent." }
+                }
+              }
+            }
+          }
+        },
+        "projects": {
+          "description": "Foundation projects always exist. Customers choose their labels and may add projects.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id_suffix", "cost_center", "owner"],
+          "properties": {
+            "id_suffix": {
+              "description": "Ends every project ID, so that it is globally unique. Never change it.",
+              "type": "string",
+              "pattern": "^[a-z0-9]{2,4}$"
+            },
+            "cost_center": { "$ref": "#/$defs/label" },
+            "owner": { "$ref": "#/$defs/label" },
+            "additional": {
+              "description": "Extra projects by permanent key, which becomes part of the project ID.",
+              "type": "object",
+              "maxProperties": 100,
+              "propertyNames": { "pattern": "^[a-z][a-z0-9-]{0,18}[a-z0-9]$" },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["display_name", "folder", "environment", "application"],
+                "properties": {
+                  "display_name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 -]{2,28}[A-Za-z0-9]$" },
+                  "folder": { "type": "string", "minLength": 1 },
+                  "environment": { "$ref": "#/$defs/label" },
+                  "application": { "$ref": "#/$defs/label" },
+                  "cost_center": { "$ref": "#/$defs/label" },
+                  "owner": { "$ref": "#/$defs/label" },
+                  "existing_project_id": {
+                    "description": "Adopts an existing project instead of creating one. It must already sit in this folder and keeps its own ID.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+                  },
+                  "subnets": {
+                    "description": "Shared subnets this project may use, from the network of its environment.",
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": { "$ref": "#/$defs/range_name" }
+                  },
+                  "apis": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": { "type": "string", "pattern": "^[a-z0-9-]+\\.googleapis\\.com$" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "access": {
+          "description": "The customer's own groups. Each one that is named receives mostly read-only access.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["groups"],
+          "properties": {
+            "groups": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "auditors": { "$ref": "#/$defs/group" },
+                "cluster_admins": { "$ref": "#/$defs/group" },
+                "cost_viewers": { "$ref": "#/$defs/group" },
+                "network_admins": { "$ref": "#/$defs/group" },
+                "observability_admins": { "$ref": "#/$defs/group" },
+                "platform_engineers": { "$ref": "#/$defs/group" },
+                "recovery_admins": { "$ref": "#/$defs/group" },
+                "security_admins": { "$ref": "#/$defs/group" }
+              }
+            },
+            "break_glass_accounts": {
+              "description": "Emergency administrator accounts. Any use of one raises an alert.",
+              "type": "array",
+              "maxItems": 5,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/group" }
+            },
+            "organization_admins": {
+              "description": "People and groups that may keep powerful access of their own. This grants nothing: the compliance scan reports everyone else who has such access.",
+              "type": "array",
+              "maxItems": 20,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/group" }
+            }
+          }
+        },
+        "audit_logs": {
+          "description": "How long the organization's audit logs are kept. Locking can never be undone.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "retention_days": { "type": "integer", "minimum": 365, "maximum": 3650 },
+            "lock_retention": {
+              "description": "Defaults to true. Set false only in a test organization.",
+              "type": "boolean"
+            }
+          }
+        },
+        "network": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["profile", "environments"],
+          "properties": {
+            "profile": { "enum": ["shared_vpc"] },
+            "environments": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["prod", "nonprod"],
+              "properties": {
+                "prod": { "$ref": "#/$defs/environment" },
+                "nonprod": { "$ref": "#/$defs/environment" }
+              }
+            },
+            "connected_external_cidrs": { "type": "array", "items": { "$ref": "#/$defs/cidr" } },
+            "flow_log_sampling": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+            "nat_enabled": { "type": "boolean" },
+            "egress_domains": {
+              "description": "If set, HTTPS to the internet reaches only these domains. Recommended for regulated workloads.",
+              "type": "array",
+              "maxItems": 100,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^([a-z0-9-]+\\.)+[a-z]{2,}$" }
+            }
+          }
+        },
+        "security": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "vpc_service_controls": { "type": "boolean" },
+            "scc_tier": { "enum": ["none", "standard", "premium"] },
+            "vulnerability_scanning": { "type": "boolean" },
+            "secrets": {
+              "description": "Secrets by name. Never put a value here.",
+              "type": "object",
+              "propertyNames": { "$ref": "#/$defs/range_name" },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "readers": { "$ref": "#/$defs/service_accounts" } }
+              }
+            },
+            "image_repositories": {
+              "description": "Container image repositories by name.",
+              "type": "object",
+              "propertyNames": { "$ref": "#/$defs/range_name" },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "readers": { "$ref": "#/$defs/service_accounts" },
+                  "writers": { "$ref": "#/$defs/service_accounts" }
+                }
+              }
+            }
+          }
+        },
+        "monitoring": {
+          "description": "Who is told when something needs attention.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["alert_emails"],
+          "properties": {
+            "alert_emails": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/group" }
+            }
+          }
+        },
+        "gke": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "location": { "$ref": "#/$defs/region" },
+            "release_channel": { "enum": ["RAPID", "REGULAR", "STABLE", "EXTENDED"] },
+            "environments": {
+              "description": "One cluster is built for each, in its own project.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "enum": ["prod", "nonprod"] }
+            },
+            "admin_access": {
+              "description": "private needs a VPN or a machine in the network. dns works from anywhere and is guarded by IAM alone.",
+              "enum": ["private", "dns"]
+            },
+            "node_pools": {
+              "description": "Node pools of every cluster. Limits count the whole pool, over all zones.",
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 10,
+              "propertyNames": {
+                "description": "Google adds a unique ending of 27 characters, so a replacement pool can start beside the old one.",
+                "pattern": "^[a-z]([a-z0-9-]{0,10}[a-z0-9])?$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["machine_type", "min_nodes", "max_nodes"],
+                "properties": {
+                  "machine_type": { "type": "string", "pattern": "^[a-z][a-z0-9]*-[a-z0-9-]+$" },
+                  "min_nodes": { "type": "integer", "minimum": 0, "maximum": 1000 },
+                  "max_nodes": { "type": "integer", "minimum": 3, "maximum": 1000 },
+                  "disk_size_gb": { "type": "integer", "minimum": 50, "maximum": 1000 }
+                }
+              }
+            },
+            "maintenance_window": {
+              "description": "When Google may upgrade clusters, in UTC. Every permitted value meets Google's minimum of 48 hours in 92 days.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["days", "start_time", "hours"],
+              "properties": {
+                "days": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": { "enum": ["MO", "TU", "WE", "TH", "FR", "SA", "SU"] }
+                },
+                "start_time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+                "hours": { "type": "integer", "minimum": 4, "maximum": 23 }
+              }
+            },
+            "allowed_images": {
+              "description": "Image sources besides the customer's own repositories, as Binary Authorization patterns.",
+              "type": "array",
+              "maxItems": 30,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9.-]+[.][a-z]+(:[0-9]+)?/([A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+(/[*]{1,2}|[@:][A-Za-z0-9._:-]+)?$"
+              }
+            }
+          },
+          "if": { "properties": { "enabled": { "const": true } } },
+          "then": { "required": ["location", "release_channel", "environments", "node_pools"] }
+        },
+        "finops": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["budget_amount", "currency"],
+          "properties": {
+            "budget_amount": { "type": "integer", "minimum": 1 },
+            "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+            "alert_thresholds": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 2 }
+            },
+            "alert_emails": {
+              "description": "Extra addresses for budget emails. Billing administrators always receive them.",
+              "type": "array",
+              "maxItems": 5,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/group" }
+            },
+            "export_location": {
+              "description": "Region for cost data, if the primary region does not support it. It can never change.",
+              "$ref": "#/$defs/region"
+            }
+          }
+        },
+        "backup": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["profile", "retention_days"],
+          "properties": {
+            "profile": { "enum": ["STANDARD", "BUSINESS", "CRITICAL"] },
+            "cross_region": { "type": "boolean" },
+            "location": {
+              "description": "Region that holds the backups when cross_region is true. It can never change.",
+              "$ref": "#/$defs/region"
+            },
+            "retention_days": { "type": "integer", "minimum": 7, "maximum": 360 },
+            "delete_lock_days": {
+              "description": "Nobody can delete a backup before this age, administrators included.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 90
+            }
+          }
+        },
+        "approvals": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "customer_approver_required": { "type": "boolean" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "folder_name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 _-]{1,28}[A-Za-z0-9]$" },
+    "folder_id": { "type": "string", "pattern": "^[0-9]{6,20}$" },
+    "group": { "type": "string", "maxLength": 254, "pattern": "^[a-z0-9._+-]+@[a-z0-9-]+(\\.[a-z0-9-]+)+$" },
+    "label": { "type": "string", "pattern": "^[a-z0-9_-]{1,63}$" },
+    "region": { "type": "string", "pattern": "^[a-z]+-[a-z]+[0-9]+$" },
+    "cidr": { "type": "string", "pattern": "^[0-9.]+/[0-9]{1,2}$" },
+    "service_accounts": {
+      "description": "Service accounts in projects listed under spec.projects.additional.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["project", "account"],
+        "properties": {
+          "project": { "type": "string" },
+          "account": { "type": "string", "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$" }
+        }
+      }
+    },
+    "range_name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,40}[a-z0-9]$" },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cidrs", "subnets"],
+      "properties": {
+        "cidrs": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/cidr" } },
+        "subnets": {
+          "description": "Subnets by name. Names, regions and ranges cannot be changed later.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/range_name" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["range"],
+            "properties": {
+              "range": { "$ref": "#/$defs/cidr" },
+              "region": { "$ref": "#/$defs/region" },
+              "secondary_ranges": {
+                "type": "object",
+                "propertyNames": { "$ref": "#/$defs/range_name" },
+                "additionalProperties": { "$ref": "#/$defs/cidr" }
+              }
+            }
+          }
+        },
+        "firewall_rules": {
+          "description": "Extra traffic to allow. Everything else is blocked.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/range_name" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["description", "direction", "priority", "from", "to", "protocol"],
+            "properties": {
+              "description": { "type": "string", "minLength": 10, "maxLength": 200 },
+              "direction": { "enum": ["ingress", "egress"] },
+              "priority": { "type": "integer", "minimum": 1000, "maximum": 1999 },
+              "from": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/cidr" } },
+              "to": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/cidr" } },
+              "protocol": { "enum": ["tcp", "udp", "icmp"] },
+              "ports": { "type": "array", "items": { "type": "string", "pattern": "^[0-9]{1,5}(-[0-9]{1,5})?$" } },
+              "target_service_accounts": {
+                "description": "Only machines running as these service accounts. Empty means every machine.",
+                "type": "array",
+                "maxItems": 10,
+                "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\\.iam\\.gserviceaccount\\.com$" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
