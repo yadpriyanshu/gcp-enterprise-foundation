@@ -18,7 +18,7 @@ Nobody pushes to `main` directly. Every change goes through a pull request.
 A pull request can merge when:
 
 - the `python`, `terraform` and `scan` checks pass on an up-to-date branch
-- a [code owner](.github/CODEOWNERS) has approved it
+- a [code owner](.github/CODEOWNERS) has approved it. Pull requests merged by the code owner need no separate approval
 - all conversations are resolved
 
 Pull requests are squashed into one commit, so give yours a clear title. For outside contributors, a maintainer must approve each workflow run first.
