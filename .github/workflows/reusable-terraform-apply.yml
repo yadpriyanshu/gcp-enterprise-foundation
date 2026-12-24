@@ -1,0 +1,94 @@
+# Applies the plan made earlier in the same run, after approval.
+# Approval is checked twice: by the environment, and by the job before it signs in, because
+# GitHub creates a missing environment without reviewers.
+name: Terraform apply
+
+on:
+  workflow_call:
+    inputs:
+      root:
+        type: string
+        required: true
+      function:
+        description: Deployment function from the plan. Selects the protected environment.
+        type: string
+        required: true
+      manifest_sha256:
+        type: string
+        required: true
+      customer_approval:
+        description: "true when the customer must also approve. The apply job checks this itself."
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  customer-approval:
+    if: inputs.customer_approval == 'true'
+    runs-on: ubuntu-24.04
+    environment: customer-approval
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: echo "Customer approval recorded."
+
+  apply:
+    needs: customer-approval
+    # Runs when customer approval succeeded or was not required. A rejection stops it.
+    if: >-
+      !cancelled() &&
+      (needs.customer-approval.result == 'success' ||
+      (needs.customer-approval.result == 'skipped' && inputs.customer_approval == 'false'))
+    runs-on: ubuntu-24.04
+    environment: apply-${{ inputs.function }}
+    concurrency:
+      group: apply-${{ inputs.root }}
+      cancel-in-progress: false
+    # Shorter than the token's lifetime. The gke deployer alone may hold a four-hour token,
+    # because node pool changes routinely take longer than an hour.
+    timeout-minutes: ${{ inputs.function == 'gke' && 235 || 55 }}
+    permissions:
+      actions: read # approval history of this run
+      contents: read
+      id-token: write
+      pull-requests: read # who wrote the change
+    env:
+      ROOT: ${{ inputs.root }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+        with:
+          tools: terraform conftest
+      - id: context
+        name: Check configuration
+        env:
+          FRAMEWORK_COMMIT: ${{ job.workflow_sha }}
+        run: foundationctl pipeline context . "$ROOT"
+      - id: approval
+        name: Confirm independent approval
+        env:
+          FRAMEWORK_COMMIT: ${{ job.workflow_sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: foundationctl pipeline approval . "$ROOT"
+      - name: Check Terraform sources
+        run: foundationctl pipeline sources . "$ROOT"
+      - id: auth
+        name: Sign in to Google Cloud as the apply account
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ steps.context.outputs.provider }}
+          service_account: ${{ steps.context.outputs.apply_account }}
+          token_format: access_token
+          access_token_lifetime: ${{ steps.context.outputs.token_lifetime }}
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Apply
+        env:
+          FRAMEWORK_COMMIT: ${{ job.workflow_sha }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+          APPROVED_BY: ${{ steps.approval.outputs.approved_by }}
+        run: foundationctl pipeline apply . "$ROOT"

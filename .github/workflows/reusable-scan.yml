@@ -1,0 +1,131 @@
+# Compares the deployed foundation with Google Cloud and checks the live organization.
+# Read-only: it uses the plan accounts and the verifier, and nothing it stores can be applied.
+name: Scan
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  roots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      roots: ${{ steps.context.outputs.roots }}
+      targets: ${{ steps.context.outputs.targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - id: context
+        name: List the roots of this customer
+        env:
+          FRAMEWORK_COMMIT: ${{ job.workflow_sha }}
+        run: foundationctl scan context .
+
+  drift:
+    name: drift ${{ matrix.root }}
+    needs: roots
+    # An empty list means that bootstrap has not finished.
+    if: needs.roots.outputs.roots != '[]'
+    runs-on: ubuntu-24.04
+    # Each root signs in through the plan environment of its own function only.
+    environment: plan-${{ matrix.function }}
+    # Shorter than the token's lifetime, and long enough to wait for a running deployment.
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false # one broken root must not hide the others
+      max-parallel: 5
+      matrix:
+        include: ${{ fromJSON(needs.roots.outputs.targets) }}
+    env:
+      ROOT: ${{ matrix.root }}
+      RESULT: drift-${{ strategy.job-index }}.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+        with:
+          tools: terraform conftest
+      - id: context
+        name: Check configuration
+        env:
+          FRAMEWORK_COMMIT: ${{ job.workflow_sha }}
+        run: foundationctl scan context . "$ROOT"
+      - id: auth
+        name: Sign in to Google Cloud as the plan account
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ steps.context.outputs.provider }}
+          service_account: ${{ steps.context.outputs.account }}
+          token_format: access_token
+          access_token_lifetime: 1800s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Compare
+        env:
+          FRAMEWORK_COMMIT: ${{ job.workflow_sha }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: foundationctl scan drift . "$ROOT" "$RUNNER_TEMP/$RESULT"
+      # Holds names and actions only, like the summary of a deployment.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: drift-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/drift-${{ strategy.job-index }}.json
+          if-no-files-found: ignore
+          retention-days: 1
+
+  report:
+    needs: [roots, drift]
+    # Also after failed drift jobs: the report must say what was not checked.
+    if: ${{ !cancelled() && needs.roots.outputs.roots != '[]' }}
+    runs-on: ubuntu-24.04
+    # The verifier has an environment of its own, separate from every plan account.
+    environment: scan
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      issues: write # keeps one issue open while something needs attention
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - id: context
+        name: Check configuration
+        env:
+          FRAMEWORK_COMMIT: ${{ job.workflow_sha }}
+        run: foundationctl scan context .
+      # Missing results are reported as roots that were not checked.
+      - continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: drift-*
+          path: ${{ runner.temp }}/drift
+          merge-multiple: true
+      - id: auth
+        name: Sign in to Google Cloud as the verifier
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ steps.context.outputs.provider }}
+          service_account: ${{ steps.context.outputs.account }}
+          token_format: access_token
+          access_token_lifetime: 1200s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Check the organization and report
+        env:
+          FRAMEWORK_COMMIT: ${{ job.workflow_sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: foundationctl scan report . "$RUNNER_TEMP/drift"

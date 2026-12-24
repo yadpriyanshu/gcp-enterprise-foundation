@@ -1,0 +1,55 @@
+# Plans one root, waits for approval, then applies that exact plan.
+# Start a new run instead of re-running an old one.
+name: Deploy
+
+# The rule targets builds. Here the only input is a fixed list of roots, checked again in the job.
+# checkov:skip=CKV_GHA_7:The input is a fixed list and selects no code
+on:
+  workflow_dispatch:
+    inputs:
+      root:
+        description: Terraform root
+        type: choice
+        required: true
+        options:
+          - hierarchy
+          - org-policy
+          - projects
+          - iam
+          - audit-kms
+          - networking/prod
+          - networking/nonprod
+          - security
+          - monitoring
+          - finops
+          - gke/prod
+          - gke/nonprod
+          - backup
+
+run-name: Deploy ${{ inputs.root }}
+
+permissions: {}
+
+jobs:
+  plan:
+    permissions:
+      contents: read
+      id-token: write
+    uses: PLATFORM_GITHUB_ORG/gcp-enterprise-foundation/.github/workflows/reusable-terraform-plan.yml@FRAMEWORK_COMMIT_SHA
+    with:
+      root: ${{ inputs.root }}
+
+  apply:
+    needs: plan
+    if: needs.plan.outputs.needs_apply == 'true'
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      pull-requests: read
+    uses: PLATFORM_GITHUB_ORG/gcp-enterprise-foundation/.github/workflows/reusable-terraform-apply.yml@FRAMEWORK_COMMIT_SHA
+    with:
+      root: ${{ inputs.root }}
+      function: ${{ needs.plan.outputs.function }}
+      manifest_sha256: ${{ needs.plan.outputs.manifest_sha256 }}
+      customer_approval: ${{ needs.plan.outputs.customer_approval }}

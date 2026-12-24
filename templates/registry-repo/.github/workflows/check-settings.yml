@@ -1,0 +1,46 @@
+# Compares the GitHub settings of every customer repository with the baseline. Changes nothing.
+# It signs in to a GitHub App with this run's own identity, so no key is stored anywhere.
+name: Check settings
+
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: check-settings
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    environment: check-settings # the app trusts this environment, which accepts only main
+    timeout-minutes: 50 # the app's token lasts one hour
+    permissions:
+      contents: read
+      id-token: write
+      issues: write # keeps one issue open while something needs attention
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: PLATFORM_GITHUB_ORG/gcp-enterprise-foundation/.github/actions/setup@FRAMEWORK_COMMIT_SHA
+      - id: app
+        name: Sign in as the read-only app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.SETTINGS_APP_CLIENT_ID }}
+          owner: ${{ github.repository_owner }}
+          permission-actions: read
+          permission-administration: read
+          permission-dependabot-secrets: read
+          permission-environments: read
+          permission-metadata: read
+          permission-secrets: read
+      - name: Compare
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: foundationctl registry check .

@@ -1,0 +1,15 @@
+# Proves that the deployed foundation works. It changes nothing. Start it after the last
+# deployment and a clean scan, and again after every upgrade.
+name: Verify
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  verify:
+    permissions:
+      contents: read
+      id-token: write
+    uses: PLATFORM_GITHUB_ORG/gcp-enterprise-foundation/.github/workflows/reusable-verify.yml@FRAMEWORK_COMMIT_SHA
