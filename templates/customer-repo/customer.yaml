@@ -1,0 +1,61 @@
+# Placeholder identifiers. This is not a real customer.
+apiVersion: gcp-enterprise-foundation/v1
+kind: CustomerFoundation
+metadata:
+  customer_id: customer-a
+  customer_name: Customer A
+  framework_version: "0.1.0"
+spec:
+  organization:
+    organization_id: "123456789012"
+    directory_customer_id: C01234567
+    billing_account_id: "AAAAAA-BBBBBB-CCCCCC"
+  regions:
+    primary: asia-south1
+    allowed: [asia-south1, asia-south2]
+  projects:
+    id_suffix: x1
+    cost_center: platform
+    owner: platform-team
+  network:
+    profile: shared_vpc
+    environments:
+      prod:
+        cidrs: ["10.0.0.0/16"]
+        subnets:
+          app: { range: 10.0.0.0/20 }
+          gke:
+            range: 10.0.16.0/20
+            secondary_ranges: { pods: 10.0.128.0/17, services: 10.0.32.0/20 }
+      nonprod:
+        cidrs: ["10.1.0.0/16"]
+        subnets:
+          app: { range: 10.1.0.0/20 }
+          gke:
+            range: 10.1.16.0/20
+            secondary_ranges: { pods: 10.1.128.0/17, services: 10.1.32.0/20 }
+    connected_external_cidrs: []
+    nat_enabled: true
+  security:
+    vpc_service_controls: false
+    scc_tier: standard
+  monitoring:
+    alert_emails: [cloud-alerts@example.com]
+  gke:
+    enabled: true
+    location: asia-south1
+    release_channel: REGULAR
+    environments: [prod]
+    node_pools:
+      general: { machine_type: e2-standard-4, min_nodes: 3, max_nodes: 9 }
+  finops:
+    budget_amount: 3000
+    currency: INR
+    alert_thresholds: [0.5, 0.8, 1.0]
+  backup:
+    profile: STANDARD
+    cross_region: true
+    location: asia-south2
+    retention_days: 30
+  approvals:
+    customer_approver_required: false

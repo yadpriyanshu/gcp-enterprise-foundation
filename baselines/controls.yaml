@@ -1,0 +1,59 @@
+# Mandatory controls. Customer configuration cannot switch any of these off.
+#
+# exceptable: true means a narrow, approved, expiring exception is possible.
+# constraint: the organization policy that enforces the control. Terraform sets it, and the
+#   policy check compares every plan with this file. Controls without one are enforced elsewhere.
+# rule: enforce, deny_all, allow (the listed values), allowed_regions (from the customer's
+#   configuration), own_directory (only identities in the customer's own directory) or
+#   gke_deployer (only the gke deployment account).
+#
+# An exception to a list constraint keeps the baseline's values and adds only the values the
+# exception names. It never allows everything.
+version: "0.3.0"
+controls:
+  storage.publicAccessPrevention: { exceptable: true, constraint: storage.publicAccessPrevention, rule: enforce }
+  storage.uniformBucketLevelAccess: { exceptable: false, constraint: storage.uniformBucketLevelAccess, rule: enforce }
+  compute.skipDefaultNetworkCreation: { exceptable: false, constraint: compute.skipDefaultNetworkCreation, rule: enforce }
+  compute.vmExternalIpAccess: { exceptable: true, constraint: compute.vmExternalIpAccess, rule: deny_all }
+  # The rule above covers IPv4 only.
+  compute.disableVpcExternalIpv6: { exceptable: true, constraint: compute.disableVpcExternalIpv6, rule: enforce }
+  compute.requireOsLogin: { exceptable: true, constraint: compute.requireOsLogin, rule: enforce }
+  sql.restrictPublicIp: { exceptable: true, constraint: sql.restrictPublicIp, rule: enforce }
+  gcp.resourceLocations: { exceptable: true, constraint: gcp.resourceLocations, rule: allowed_regions }
+  iam.disableServiceAccountKeyCreation: { exceptable: false, constraint: iam.managed.disableServiceAccountKeyCreation, rule: enforce }
+  iam.disableServiceAccountKeyUpload: { exceptable: false, constraint: iam.managed.disableServiceAccountKeyUpload, rule: enforce }
+  iam.automaticIamGrantsForDefaultServiceAccounts: { exceptable: false, constraint: iam.automaticIamGrantsForDefaultServiceAccounts, rule: enforce }
+  iam.allowedPolicyMemberDomains: { exceptable: true, constraint: iam.allowedPolicyMemberDomains, rule: own_directory }
+  iam.workloadIdentityPoolProviders:
+    exceptable: true
+    constraint: iam.workloadIdentityPoolProviders
+    rule: allow
+    values: ["is:https://token.actions.githubusercontent.com"]
+  # Backstops that do not depend on Terraform: they also stop changes made in the console.
+  compute.restrictVpcPeering: { exceptable: true, constraint: compute.restrictVpcPeering, rule: deny_all }
+  compute.restrictXpnProjectLienRemoval: { exceptable: false, constraint: compute.restrictXpnProjectLienRemoval, rule: enforce }
+  compute.disableSerialPortAccess: { exceptable: true, constraint: compute.disableSerialPortAccess, rule: enforce }
+  compute.requireShieldedVm: { exceptable: true, constraint: compute.requireShieldedVm, rule: enforce }
+  compute.restrictProtocolForwardingCreationForTypes:
+    exceptable: true
+    constraint: compute.restrictProtocolForwardingCreationForTypes
+    rule: allow
+    values: ["is:INTERNAL"]
+  # Internal load balancers only. A public one needs an exception for one project.
+  compute.restrictLoadBalancerCreationForTypes:
+    exceptable: true
+    constraint: compute.restrictLoadBalancerCreationForTypes
+    rule: allow
+    values: ["in:INTERNAL"]
+  # Tokens last one hour at most, except for the gke deployer.
+  iam.allowServiceAccountCredentialLifetimeExtension:
+    exceptable: false
+    constraint: iam.allowServiceAccountCredentialLifetimeExtension
+    rule: gke_deployer
+  foundation.statePublicAccess: { exceptable: false }
+  foundation.auditLogRouting: { exceptable: false }
+  foundation.federationIdentityConditions: { exceptable: false }
+  # Deleting or replacing a protected resource, such as decommissioning a cluster. Each
+  # exception names the exact Terraform addresses, and still needs a reviewed code change
+  # where the resource has prevent_destroy.
+  foundation.destructiveChange: { exceptable: true }

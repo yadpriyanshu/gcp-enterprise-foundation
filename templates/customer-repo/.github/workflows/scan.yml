@@ -1,0 +1,25 @@
+# Looks for changes made outside Terraform and for broken rules. It changes nothing.
+# Results: the run summary, one issue in this repository, and email from Cloud Monitoring.
+name: Scan
+
+on:
+  schedule:
+    # Twice a day, because an alert can notice at most a day of silence. Registration
+    # chooses a time for each customer, so that scans do not all start together.
+    - cron: "23 1,13 * * *"
+  workflow_dispatch:
+
+# A second scan waits instead of stopping one that is running.
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  scan:
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+    uses: PLATFORM_GITHUB_ORG/gcp-enterprise-foundation/.github/workflows/reusable-scan.yml@FRAMEWORK_COMMIT_SHA

@@ -1,0 +1,6 @@
+# actionlint 1.7.12 predates two GitHub features used here. Remove when it supports them.
+paths:
+  .github/workflows/reusable-*.yml:
+    ignore:
+      - 'specifying action "\$/\.github/actions/setup" in invalid format'
+      - 'property "workflow_sha" is not defined in object type'

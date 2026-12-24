@@ -1,0 +1,196 @@
+# Alerts on the organization's audit logs. Every customer gets all of them. The monitoring
+# root builds them, and the policy check compares every plan with this file.
+#
+# Placeholders: {customer}, {suffix}, {organization} and {break_glass}. "[.]" is a plain dot.
+# An alert whose filter names {break_glass} exists only when such accounts are configured.
+# An alert with "silence" fires when no entry has matched for that long, not when one does.
+alerts:
+  access-changed:
+    title: Organization access changed
+    severity: CRITICAL
+    filter: >-
+      log_id("cloudaudit.googleapis.com/activity") AND
+      ((resource.type="organization" AND protoPayload.methodName=~"(?i)setIamPolicy$") OR
+      protoPayload.methodName=~"^google[.]iam[.]v[23][a-z]*[.][A-Za-z]*Polic[A-Za-z]*[.](Create|Update|Delete)")
+    instructions: >-
+      Someone changed who can act on the whole organization, or a rule that limits access.
+      Only bootstrap does this. If no customer administrator was running bootstrap, undo the
+      change and treat it as an incident.
+
+  audit-logging-changed:
+    title: Audit logging or alerting changed
+    severity: CRITICAL
+    filter: >-
+      log_id("cloudaudit.googleapis.com/activity") AND
+      logName=~"^(organizations/{organization}|projects/{customer}-logs-{suffix})/" AND
+      protoPayload.methodName=~"(ConfigServiceV2[.](Create|Update|Delete|Undelete)(Sink|Exclusion|Bucket|Settings|CmekSettings)|LoggingServiceV2[.]DeleteLog|MetricsServiceV2[.](Update|Delete)LogMetric|AlertPolicyService[.](Update|Delete)AlertPolicy|NotificationChannelService[.](Update|Delete)NotificationChannel|SnoozeService[.](Create|Update)Snooze)"
+    instructions: >-
+      Someone changed how audit logs are collected, or changed or silenced an alert. Compare
+      the time with the approved deployments of the audit-kms and monitoring stages. If none
+      matches, restore the setting and check what happened while logs or alerts were off.
+
+  credentials-changed:
+    title: Deployment credentials changed
+    severity: CRITICAL
+    filter: >-
+      log_id("cloudaudit.googleapis.com/activity") AND
+      (protoPayload.methodName=~"WorkloadIdentityPools[.](Create|Update|Delete|Undelete)" OR
+      protoPayload.methodName=~"[.](Create|Upload)ServiceAccountKey$" OR
+      (logName=~"^projects/{customer}-(iden|stat)-{suffix}/" AND
+      protoPayload.methodName=~"(?i)(setIamPolicy|storage[.]setIamPermissions)$"))
+    instructions: >-
+      Someone changed federation, created a service account key, or changed who can use
+      deployment accounts or Terraform state. Only bootstrap does this. If no customer
+      administrator was running it, disable the federation provider first, then investigate.
+
+  guardrails-changed:
+    title: Organization policy changed
+    severity: CRITICAL
+    filter: >-
+      log_id("cloudaudit.googleapis.com/activity") AND
+      protoPayload.methodName=~"(OrgPolicy[.](Create|Update|Delete)(Policy|CustomConstraint)|[.](set|clear)OrgPolicy)$"
+    instructions: >-
+      An organization policy was changed. Compare the time with the approved deployments of
+      the org-policy stage. If none matches, run that stage again to restore the baseline.
+
+  resources-deleted:
+    title: Critical resource deleted
+    severity: CRITICAL
+    filter: >-
+      log_id("cloudaudit.googleapis.com/activity") AND
+      (protoPayload.methodName=~"(^|[.])(projects[.]delete|folders[.]delete|DeleteProject|DeleteFolder|DestroyCryptoKeyVersion)$" OR
+      (logName=~"^projects/{customer}-sec-{suffix}/" AND protoPayload.methodName=~"[.]DeleteSecret$") OR
+      (logName=~"^projects/{customer}-stat-{suffix}/" AND protoPayload.methodName="storage.buckets.delete") OR
+      (protoPayload.methodName=~"BackupForGKE[.]Delete(Backup|BackupPlan)$" AND
+      NOT protoPayload.authenticationInfo.principalEmail=~"@gcp-sa-gkebackup[.]"))
+    instructions: >-
+      A project, folder, encryption key version, central secret, state bucket, cluster backup
+      or backup plan was deleted.
+      Pipelines cannot do this. Projects and folders can be restored for 30 days, and a key
+      version until its scheduled destruction date. A deleted secret cannot be restored.
+
+  public-access:
+    title: Something was made public
+    severity: CRITICAL
+    filter: >-
+      log_id("cloudaudit.googleapis.com/activity") AND
+      ((protoPayload.serviceData.policyDelta.bindingDeltas.action="ADD" AND
+      protoPayload.serviceData.policyDelta.bindingDeltas.member=~"^all(Authenticated)?Users$") OR
+      protoPayload.request.policy.bindings.members=~"^all(Authenticated)?Users$")
+    instructions: >-
+      Someone gave access to everyone on the internet. Remove the access first, then find out
+      what was exposed and for how long.
+
+  protection-weakened:
+    title: Backups or encryption weakened
+    severity: CRITICAL
+    # Deployment accounts are denied all of these, so any entry means a person, an emergency
+    # account or a permission that should not exist.
+    filter: >-
+      log_id("cloudaudit.googleapis.com/activity") AND
+      (protoPayload.methodName=~"BackupForGKE[.](UpdateBackupPlan|(Create|Update|Delete)(Backup|Restore)Channel)$" OR
+      protoPayload.methodName=~"KeyManagementService[.](UpdateCryptoKeyVersion|UpdateCryptoKeyPrimaryVersion)$")
+    instructions: >-
+      A backup plan or backup channel was changed, or an encryption key version was disabled
+      or switched. A paused plan or a channel to another project can leak or lose backups,
+      and a disabled key version makes backups and secrets unreadable. Undo the change first,
+      then find out who made it and why.
+
+  network-changed:
+    title: Firewall changed or exposed to the internet
+    severity: ERROR
+    filter: >-
+      log_id("cloudaudit.googleapis.com/activity") AND
+      ((protoPayload.methodName=~"[.]compute[.](firewalls|networkFirewallPolicies|firewallPolicies)[.]" AND
+      NOT protoPayload.authenticationInfo.principalEmail=("tf-apply-networking@{customer}-iden-{suffix}.iam.gserviceaccount.com") AND
+      NOT protoPayload.authenticationInfo.principalEmail=~"@container-engine-robot[.]iam[.]gserviceaccount[.]com$") OR
+      (protoPayload.methodName=~"[.]compute[.](globalForwardingRules|forwardingRules)[.]insert$" AND
+      protoPayload.request.loadBalancingScheme=~"^EXTERNAL"))
+    instructions: >-
+      A firewall rule or policy was changed outside the networking pipeline, or someone tried
+      to expose a service on a public address. Organization policy should have refused the
+      public address; check whether it did. Remove a rule that no deployment made, then
+      check the firewall logs for traffic it let through.
+
+  image-policy-bypassed:
+    title: A cluster ran an image without approval
+    severity: CRITICAL
+    # Needs live confirmation of the label that GKE writes for an emergency override.
+    filter: >-
+      log_id("cloudaudit.googleapis.com/activity") AND
+      resource.type="k8s_cluster" AND
+      labels."imagepolicywebhook.image-policy.k8s.io/break-glass"="true"
+    instructions: >-
+      Someone used the emergency override of Binary Authorization, so a container started that
+      no allowlist approved. Confirm with whoever started it. If nobody can explain it, delete
+      the workload and treat its image as hostile.
+
+  manual-change:
+    title: A person changed the foundation
+    severity: WARNING
+    filter: >-
+      log_id("cloudaudit.googleapis.com/activity") AND
+      logName=~"^(organizations/{organization}|folders/[0-9]+|projects/{customer}-(stat|iden|sec|logs|kms|fin|netp|netn|gkep|gken|bkup)-{suffix})/" AND
+      protoPayload.authenticationInfo.principalEmail:"@" AND
+      NOT protoPayload.authenticationInfo.principalEmail=~"[.]gserviceaccount[.]com$"
+    instructions: >-
+      A person, not a pipeline, changed a foundation project, a folder or the organization.
+      Adding a secret value and running bootstrap are expected. Anything else must be brought
+      into Terraform, or the next deployment may undo it.
+
+  break-glass-used:
+    title: Emergency account used
+    severity: CRITICAL
+    filter: >-
+      protoPayload.authenticationInfo.principalEmail=({break_glass})
+    instructions: >-
+      An emergency administrator account was used. Confirm with its holder at once. Afterwards
+      review everything it did, bring the changes into Terraform and reset its credentials.
+
+  # The drift and compliance scan ends by saving a record. Its name holds the outcome, and the
+  # audit log shows that name.
+  scan-findings:
+    title: Drift or a compliance problem was found
+    severity: ERROR
+    filter: >-
+      log_id("cloudaudit.googleapis.com/data_access") AND
+      logName=~"^projects/{customer}-stat-{suffix}/" AND
+      protoPayload.methodName="storage.objects.create" AND
+      protoPayload.resourceName=~"/buckets/{customer}-stat-{suffix}-records/objects/scans/gh-[0-9]+-findings[.]json$" AND
+      NOT protoPayload.status.code>0
+    instructions: >-
+      The twice-daily scan found something that was changed outside Terraform or that breaks a
+      rule. Open the issue in the customer repository on GitHub, or the newest record in the
+      `scans` folder of the records bucket, and follow the drift runbook. This alert comes
+      back after every scan until the cause is gone.
+
+  scan-incomplete:
+    title: A scan could not check everything
+    severity: WARNING
+    filter: >-
+      log_id("cloudaudit.googleapis.com/data_access") AND
+      logName=~"^projects/{customer}-stat-{suffix}/" AND
+      protoPayload.methodName="storage.objects.create" AND
+      protoPayload.resourceName=~"/buckets/{customer}-stat-{suffix}-records/objects/scans/gh-[0-9]+-incomplete[.]json$" AND
+      NOT protoPayload.status.code>0
+    instructions: >-
+      Part of the foundation was not checked, so nothing is known about it. The issue in the
+      customer repository names the parts and the reason. If a deployment was running, the
+      next scan should succeed.
+
+  scan-stopped:
+    title: Drift and compliance scans stopped
+    severity: ERROR
+    # Two scans run each day. This and the 2 hours over which entries are counted stay within
+    # the longest silence that Google can detect, 25 hours in total.
+    silence: 75600s
+    filter: >-
+      log_id("cloudaudit.googleapis.com/data_access") AND
+      logName=~"^projects/{customer}-stat-{suffix}/" AND
+      protoPayload.methodName="storage.objects.create" AND
+      protoPayload.resourceName=~"/buckets/{customer}-stat-{suffix}-records/objects/scans/gh-[0-9]+-(clean|findings|incomplete)[.]json$" AND
+      NOT protoPayload.status.code>0
+    instructions: >-
+      No scan has finished for almost a day, so changes made outside Terraform would go
+      unnoticed. Open Actions in the customer repository on GitHub. Check that the Scan
+      workflow is enabled and read why its last run failed.

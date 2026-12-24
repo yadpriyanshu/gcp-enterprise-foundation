@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:gcp-enterprise-foundation:schemas:v1:interface.json",
+  "title": "RootInterface",
+  "description": "Identifiers one Terraform root publishes for later roots. Never secrets.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "customer_id", "root", "deployment_id", "commit", "published_at", "outputs"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "customer_id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,18}[a-z0-9]$" },
+    "root": { "type": "string", "pattern": "^[a-z][a-z0-9-]*(/[a-z0-9-]+)?$" },
+    "deployment_id": { "type": "string", "minLength": 1 },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "published_at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$" },
+    "outputs": { "type": "object" }
+  }
+}

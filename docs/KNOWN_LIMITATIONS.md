@@ -1,0 +1,114 @@
+# Known limitations
+
+## Of the design
+
+- Owners of the platform GitHub organization can reach every customer. Controls reduce this risk but do not remove it.
+- The organization and IAM deployers are highly privileged by nature.
+- Organizations, SCC tier activation and billing export involve manual customer steps.
+- Drift scans see only managed resources. Compliance scans detect problems after they occur.
+- Budgets alert and do not cap spending.
+- Version 1 excludes hub-and-spoke, Network Connectivity Center, self-hosted runners, customer-owned GitHub organizations and sovereign clouds.
+
+## Of what is built so far
+
+- On the first bootstrap run, the plan check reports 19 unknown federated grants. They clear once the projects exist.
+- Plans that delete or replace a protected resource are blocked unless an approved, expiring `foundation.destructiveChange` exception names each address. Resources with `prevent_destroy` also need a code change. [Decommissioning](runbooks/decommissioning.md) is a manual runbook, not tested.
+- All planned roots and stages exist. None has run in Google Cloud.
+- **Verification has only seen imitated measurements.** It assumes that Google reports the size of the billing export by table, which its documentation says but nobody has tried.
+- Verification does not prove that alert emails arrive, backups can be restored, networks carry traffic or forbidden actions are refused.
+- Nothing starts verification automatically, so a billing export that stops later goes unnoticed until the next run.
+- **Registration has never created a real repository.** Its requests match GitHub's published description, except the one that stops administrators from bypassing approval. GitHub does not document that one, so a person may have to set it.
+- Settings are compared once a day. A setting that is weakened, used and restored in between is seen only in GitHub's audit log.
+- The daily check cannot see who may bypass the branch rules, only when somebody did. GitHub also does not say whether an administrator's access comes from the organization, so administrators are listed, not judged.
+- Nobody is told if the settings check stops running.
+- The daily check compares the organization's settings, the secrecy of the reviewing teams and the framework's branch and release rules. It does not check the registry repository. Organization settings that only owners can read are reported as unknown to anyone else.
+- The app for the settings check can read the settings of all repositories in the organization, but not their content.
+- Customer approvers need seats in the platform GitHub organization. Their teams are made secret and the base permission is checked, but this depends on GitHub settings that have not been tried.
+- A framework upgrade must be made by hand in each customer repository. The generated pull requests in the design are not built.
+- **Scans have never seen a real organization.** They may report things that Google adds by itself, or miss some.
+- Bootstrap is not scanned, because no pipeline may read its state. Changes to its deny rules, custom roles and audit settings are noticed only by alerts, when they happen.
+- Scans run twice a day, so a change can go unnoticed for about 12 hours. Google's inventory adds an unknown delay.
+- Scans do not find a role with broad permissions that the customer defined, a machine or database opened through the network, public access through BigQuery's own access lists, or unmanaged resources inside a managed project.
+- On folders and the customer's own projects, only powerful roles are reported. Ordinary roles given to one person are reported on platform projects only.
+- Drift in a few attributes that Terraform is told to ignore is not found: the starting node count, and the settings of a cluster's removed default nodes. Backup and restore channels now name project numbers, which is assumed to be what Google returns; a live run must confirm that the second plan is empty.
+- A finding raises its email again after every scan. Nothing can silence drift.
+- If scans have never worked at a customer, no alert says so. The first one must be checked by hand.
+- Each customer uses roughly 1,700 GitHub Actions minutes a month for scans. This is an estimate, not a measurement.
+- **No backup has been made and nothing has been restored.** The recovery times in the design are unproven.
+- Only clusters are backed up. Databases, buckets, file shares and images are not.
+- Backups are copies of running disks. An application may need its own method to recover cleanly.
+- A lost region cannot be recovered from through the pipeline. Backups may be elsewhere, but networks and clusters are built only in the primary region.
+- With the `STANDARD` profile, no alert tells anyone that backups stopped without failing. With the others, a plan that never produced a backup may stay silent too.
+- The place of backups cannot be changed after the first deployment.
+- Anyone who can restore can read the secrets in a backup.
+- The backup account's roles apply only to projects tagged for backups or clusters. Within them it can still pause a plan; an alert fires on any change to a plan or channel. BUSINESS and CRITICAL profiles lock retention, which can never be undone.
+- One key protects all backups. Deployment accounts are denied disabling its versions and an alert fires if anyone does, but a key administrator still could.
+- With the default `admin_access`, nobody can reach a cluster without a machine or VPN in the network. This framework does not build a VPN.
+- **Pods can reach each other until the customer writes network policies.**
+- Image rules check where an image comes from, not who built it. Anyone who can create pods can bypass them with Google's break-glass label. An alert now looks for it, but the label name in its filter has not been matched against a real event.
+- If Google fails to finish building a cluster, a customer administrator must delete it before the next run.
+- The IAM deployer can grant Service Account User in any project outside bootstrap. The policy check limits it to cluster projects, and a deny rule stops every other deployment account from using it. Nothing in GCP stops a grant to someone else.
+- All clusters share one encryption key and have the same node pools.
+- One gke account builds both clusters. Their state and approvals are separate, their credentials are not.
+- Each condition on the IAM deployer holds at most 10 roles. The folder list has room for one more. **The cluster list is full.** Each list except folders and the read-only project list applies only to projects with the matching `foundation-role` tag. **Google's evaluation of `resource.matchTag` for `setIamPolicy` on a project is unverified.** If it does not work as documented, the IAM deployer cannot grant anything on those projects, which fails closed.
+- GCP limits which roles the IAM deployer can grant, but not to whom. Only the policy check stops it from granting an approved role to an unknown member.
+- **The organization deployer is likely to become Owner of each project it creates.** A customer administrator must remove that by hand. Until then every scan reports it as a finding and raises the scan alert.
+- If GCP creates a project but cannot link billing, someone must repair the state before the next run, as the [billing runbook](runbooks/failed-billing-link.md) describes.
+- An existing project can be adopted with `existing_project_id`, but not one that should join a shared network. Adoption is tested against mocks only.
+- **Google's page on domain restriction contradicts itself** on whether Google's own accounts are allowed. If they are not, giving the log writer access will fail and needs an approved exception for the audit logging project.
+- Reads and writes of ordinary data are not audited, outside the two bootstrap projects.
+- Bootstrap replaces an organization's existing audit log settings for five services. Nothing warns if they recorded more.
+- Only audit logs are collected centrally. The operational log bucket in the design is not built, so other logs stay in their own project for Google's default period.
+- Audit log retention is locked by default. A test organization that sets `lock_retention: false` can still have it shortened to 365 days.
+- The `data` key encrypts secrets. Secret Manager's own account is created by the projects stage; that this works through `generateServiceAgents` is unverified. Only the backup key exists outside the primary region.
+- Subnets cannot be removed or moved through the pipeline. Nor can a NAT address be reserved, so services that allow only fixed addresses cannot be used reliably.
+- Machines cannot reach each other until the customer adds a firewall rule, even in the same subnet.
+- The network evaluates our firewall policy before any ordinary rule, so an owner of the host project cannot open what it denies. The cluster's own traffic, Google's health checks and the control plane are allowed in the policy instead. **Whether GKE works with only those rules is unverified.**
+- The check on who may use a subnet recognizes a Google account by its form, not by project number. Domain restriction is the second barrier.
+- One networking account changes both production and non-production. Their state and approvals are separate, their credentials are not.
+- Private access to Google APIs uses addresses that VPC Service Controls does not protect. VPC Service Controls are not built, so data can still leave through Google APIs to another organization's bucket. HTTPS to the internet can be limited to named domains with `egress_domains`, but that is optional.
+- **Alerts go by email only.** A security finding's email does not say which finding. If mail fails or a group rejects Google's sender, nobody notices.
+- Alerts take minutes, and an administrator could switch them off first. Members of `observability_admins` can do that too.
+- Approved deployments also raise alerts. People must compare them with the deployment record.
+- The alert filters follow Google's published event names. Some names differ between pages of its documentation, and no real event has been matched against a filter.
+- Rejected token exchanges, account sign-ins and public BigQuery datasets raise no alert.
+- The first monitoring apply may stop until Google recognizes the new metrics. It must then be run again.
+- The observability account can see the metrics, not the logs, of every project.
+- **The billing export must be switched on by hand,** and only verification checks that it was. Until then there is no detailed cost data, and earlier data cannot be added later.
+- Google supports billing export in some regions only. `asia-south2` is not one of them.
+- There is one budget for the whole organization. Budget emails can be hours late.
+- The cost queries have never been run.
+- The custom budget roles do not work on a billing account outside the organization. Google's wider roles are then needed.
+- Security Command Center must be activated by hand. If it is not, the stage fails at that step. Once findings are published, the pipeline cannot stop them.
+- The security account can change who may read a secret. It cannot read one itself, but only the policy check stops it from letting someone else.
+- Secrets are stored in one region, are not rotated, and cannot be removed through the pipeline. The same goes for image repositories. Untagged images older than 30 days are deleted, keeping the newest 20.
+- Google does not list which services check for an API in the calling account's project. Bootstrap enables the ones we expect there, except Compute Engine, which would add a default account.
+- After stage 6 a customer's primary region cannot be changed.
+- Policies set directly on a folder or project can override the baseline there until a scan finds them.
+- Nothing checks an existing organization for resources that conflict with the baseline. Enforcing it there could break workloads.
+- Some Google-owned accounts outside the customer's organization, such as those for billing alerts, need an exception to domain restriction.
+- The baseline allows only GitHub as an outside identity provider. Whether that also blocks AWS accounts is unverified.
+- An existing folder can be adopted with `existing_folder_ids` or `existing_folder_id`. Otherwise a name clash stops the apply for that folder.
+- If a run stops between GCP creating a folder and Terraform recording it, someone must adopt the folder, as the [folder runbook](runbooks/folder-import.md) describes.
+- Removing or moving a folder needs a customer administrator, because pipelines are denied both.
+- Failed applies show only the first line of each error, to keep values out of logs. Operators see full details only by reproducing the plan with approved access.
+- An apply must finish within 55 minutes, because its token lasts one hour. Cluster applies may take 235 minutes, because organization policy allows the gke apply account, and only it, a four-hour token.
+- The policy tool runs in the job that later holds, or already holds, a cloud token. It never receives the token, but a compromised tool on the same machine might find it. Checksums reduce that risk.
+- `actionlint` does not know GitHub's `$/` syntax or `job.workflow_sha`, so two of its messages are ignored.
+- Region checks recognize zones a, b and c only.
+- Credential detection matches common formats and will miss others.
+- The approved resource types cover the bootstrap, hierarchy, organization policies, projects, access grants, audit logs, keys, networks, security services, monitoring, costs, clusters and their backups only. Each new module must add its own.
+- The framework's `CODEOWNERS` names one person, so independent review is not possible yet. The baseline now requires two approvals on the framework and the daily check reports fewer, but a second maintainer must be added by a person. Releases are not signed and carry no provenance.
+
+- Networking and clusters still share one deployment account between production and non-production. Separating them needs folder-level Shared VPC administration and is not built.
+- Organization policies that need data the framework does not have, such as approved contact domains, CMEK-only services and the list of Shared VPC hosts, are not enforced.
+- A node pool's name now gets a unique ending so that a replacement starts beside the old pool. Clusters deployed before this change would replace their pools once.
+
+## Of the evidence
+
+- No claim has been tested against a live GCP or GitHub environment.
+- IAM roles, quotas and several service behaviours are marked **TV** and need verification.
+- Google's documentation does not mention an API for organization creation or billing export setup. That is absence of documentation, not proof that none exists.
+- GitHub's page says which plans lack required reviewers but does not name Enterprise as having them.
+- Tool versions were current on 23 December 2026 and will age.
+- Existing local Terraform projects were listed, not reviewed.

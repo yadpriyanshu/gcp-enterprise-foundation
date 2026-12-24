@@ -1,0 +1,140 @@
+# Settings of every customer repository. Registration applies them, and a daily check compares them.
+# {owner} is the GitHub organization that holds the framework and all customer repositories.
+framework: gcp-enterprise-foundation
+registry: foundation-registry
+repository_prefix: foundation-
+
+repository:
+  visibility: private
+  archived: false
+  default_branch: main
+  has_issues: true # The scan reports through an issue.
+  allow_forking: false
+
+# Both teams need write access, or GitHub ignores them as code owners.
+teams:
+  foundation-reviewers: push
+  security-reviewers: push
+# Exists only if the customer must approve. Its name is <customer_id>-approvers.
+customer_team_role: pull
+
+actions:
+  enabled: true
+  allowed_actions: selected
+  sha_pinning_required: true
+selected_actions:
+  github_owned_allowed: false
+  verified_allowed: false
+  patterns_allowed:
+    - "{owner}/gcp-enterprise-foundation/*"
+    - actions/checkout@*
+    - actions/download-artifact@*
+    - actions/upload-artifact@*
+    - astral-sh/setup-uv@*
+    - google-github-actions/auth@*
+workflow_token:
+  default_workflow_permissions: read
+  can_approve_pull_request_reviews: false
+
+# Reviewers by environment. All accept the main branch only. Each function has its own plan
+# environment, because Google trusts a plan account only from its own environment. A run
+# that reaches the wrong environment therefore cannot borrow another function's access.
+environments:
+  scan: null
+  plan-organization: null
+  plan-orgpolicy: null
+  plan-iam: null
+  plan-security: null
+  plan-networking: null
+  plan-observability: null
+  plan-finops: null
+  plan-gke: null
+  plan-backup: null
+  apply-organization: foundation-reviewers
+  apply-orgpolicy: foundation-reviewers
+  apply-iam: foundation-reviewers
+  apply-security: foundation-reviewers
+  apply-networking: foundation-reviewers
+  apply-observability: foundation-reviewers
+  apply-finops: foundation-reviewers
+  apply-gke: foundation-reviewers
+  apply-backup: foundation-reviewers
+
+ruleset:
+  name: protect-main
+  target: branch
+  enforcement: active
+  bypass_actors: []
+  conditions:
+    ref_name:
+      include: ["~DEFAULT_BRANCH"]
+      exclude: []
+  rules:
+    - type: deletion
+    - type: non_fast_forward
+    - type: required_signatures
+    - type: pull_request
+      parameters:
+        allowed_merge_methods: [merge, squash]
+        dismiss_stale_reviews_on_push: true
+        require_code_owner_review: true
+        require_last_push_approval: true
+        required_approving_review_count: 2
+        required_review_thread_resolution: true
+    - type: required_status_checks
+      parameters:
+        strict_required_status_checks_policy: true
+        required_status_checks:
+          # Only GitHub Actions, which has this ID, may report the check.
+          - { context: validate / validate, integration_id: 15368 }
+
+# The organization that holds every repository. Only an owner of the organization can read
+# or change these, so the daily check reports what it cannot see instead of trusting it.
+organization:
+  default_repository_permission: none
+  members_can_create_public_repositories: false
+  members_can_fork_private_repositories: false
+  web_commit_signoff_required: true
+  two_factor_requirement_enabled: true
+# Every team is secret: only its members and organization owners can see it. Otherwise a
+# customer's approvers could list the other customers' teams and so learn who they are.
+team_privacy: secret
+
+# The framework repository. Every customer runs its workflows with high privilege, so a
+# change to it needs two reviewers, one of them a code owner, and only signed tags may be
+# released.
+framework_ruleset:
+  name: protect-framework
+  target: branch
+  enforcement: active
+  bypass_actors: []
+  conditions:
+    ref_name:
+      include: ["~DEFAULT_BRANCH"]
+      exclude: []
+  rules:
+    - type: deletion
+    - type: non_fast_forward
+    - type: required_signatures
+    - type: pull_request
+      parameters:
+        allowed_merge_methods: [merge, squash]
+        dismiss_stale_reviews_on_push: true
+        require_code_owner_review: true
+        require_last_push_approval: true
+        required_approving_review_count: 2
+        required_review_thread_resolution: true
+framework_tags:
+  name: protect-releases
+  target: tag
+  enforcement: active
+  bypass_actors: []
+  conditions:
+    ref_name:
+      include: ["refs/tags/v*"]
+      exclude: []
+  rules:
+    - type: deletion
+    - type: update
+    - type: non_fast_forward
+    - type: required_signatures

@@ -1,0 +1,96 @@
+# The only roles the IAM deployer can grant. Bootstrap turns every list except "people" into
+# a condition on that account, and the policy check compares every plan with them.
+#
+# Each list applies only where it belongs. GCP enforces that through the scope in each
+# condition: "folders" on folders, "projects" on any project, and every *_project list only on
+# projects that carry the matching value of the foundation-role tag. The projects root sets
+# that tag when it creates a project, and no pipeline can change it afterwards.
+#
+# GCP accepts at most 10 roles per list. Never add a role that can change access to a
+# project or folder, create keys or use service accounts. The one exception is described
+# at the cluster projects. After any change here, a customer administrator must apply
+# bootstrap again.
+grantable_roles:
+  folders:
+    - roles/compute.networkAdmin
+    - roles/compute.securityAdmin
+    - roles/compute.viewer
+    - roles/compute.xpnAdmin
+    - roles/dns.admin
+    - roles/dns.reader
+    - roles/iam.securityReviewer
+    - roles/logging.viewer
+    - roles/monitoring.viewer
+  # Any project. Read-only roles only.
+  projects:
+    - roles/iam.securityReviewer
+    - roles/logging.viewer
+    - roles/monitoring.viewer
+  # Only for the key management project.
+  kms_project:
+    - roles/cloudkms.admin
+    - roles/cloudkms.viewer
+    - roles/iam.securityReviewer
+  # Only for the audit logging project.
+  logs_project:
+    - roles/iam.securityReviewer
+    - roles/logging.bucketWriter
+    - roles/logging.configWriter
+    - roles/logging.logWriter
+    - roles/logging.privateLogViewer
+    - roles/logging.viewer
+    - roles/monitoring.editor
+    - roles/monitoring.viewer
+  # Only for the security operations project.
+  security_project:
+    - roles/artifactregistry.admin
+    - roles/artifactregistry.reader
+    - roles/iam.securityReviewer
+    - roles/pubsub.admin
+    - roles/pubsub.viewer
+    - roles/secretmanager.admin
+    - roles/secretmanager.viewer
+  # Only for the cost reporting project.
+  cost_project:
+    - roles/bigquery.dataViewer
+    - roles/bigquery.jobUser
+    - roles/bigquery.metadataViewer
+    - roles/bigquery.user
+    - roles/monitoring.notificationChannelEditor
+    - roles/monitoring.notificationChannelViewer
+  # Only for the cluster projects. A cluster cannot be created without permission to use the
+  # account of its nodes. The policy check allows that role for the gke deployer only, and
+  # GCP allows it only in projects tagged as cluster projects, where the projects root has
+  # disabled Google's default compute account so that the node account is the only one.
+  cluster_project:
+    - roles/binaryauthorization.policyEditor
+    - roles/binaryauthorization.policyViewer
+    - roles/compute.viewer
+    - roles/container.admin
+    - roles/container.clusterAdmin
+    - roles/container.clusterViewer
+    - roles/container.defaultNodeServiceAccount
+    - roles/gkebackup.restoreAdmin
+    - roles/gkebackup.serviceAgent
+    - roles/iam.serviceAccountUser
+  # Only for the two network projects, and only for Google's own cluster accounts.
+  network_project:
+    - roles/container.hostServiceAgentUser
+  # Only for the project that holds backups.
+  backup_project:
+    - roles/gkebackup.crossProjectServiceAgent
+    - roles/gkebackup.serviceAgent
+    - roles/gkebackup.viewer
+  # The subset that groups of people may hold.
+  people:
+    - roles/bigquery.dataViewer
+    - roles/bigquery.jobUser
+    - roles/compute.viewer
+    - roles/container.admin
+    - roles/gkebackup.restoreAdmin
+    - roles/gkebackup.viewer
+    - roles/iam.securityReviewer
+    - roles/logging.privateLogViewer
+    - roles/logging.viewer
+    - roles/monitoring.editor
+    - roles/monitoring.viewer

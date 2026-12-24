@@ -1,0 +1,2 @@
+# The registry decides which repositories are checked, so security reviewers own it.
+* @PLATFORM_GITHUB_ORG/security-reviewers
