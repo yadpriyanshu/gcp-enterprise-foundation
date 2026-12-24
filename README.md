@@ -59,6 +59,10 @@ uv run foundationctl deploy order examples/customers/customer-a.yaml
 - [Testing architecture](docs/testing/testing-architecture.md)
 - [Decision register](docs/DECISIONS.md), linking all 16 decision records
 
+## Contributing
+
+Every change goes through a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md), and report vulnerabilities privately as [SECURITY.md](SECURITY.md) describes.
+
 ## Engineering record
 
 [Status](docs/IMPLEMENTATION_STATUS.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md) · [Test results](docs/TEST_RESULTS.md) · [Next steps](docs/NEXT_STEPS.md)
