@@ -1,0 +1,5 @@
+# Replace with real teams. Security reviewers own everything that affects trust.
+*                 @PLATFORM_GITHUB_ORG/foundation-reviewers
+/.github/         @PLATFORM_GITHUB_ORG/security-reviewers
+/exceptions.yaml  @PLATFORM_GITHUB_ORG/security-reviewers
+/pipeline.yaml    @PLATFORM_GITHUB_ORG/security-reviewers

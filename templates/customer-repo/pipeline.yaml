@@ -1,0 +1,5 @@
+# Replace with the output of: terraform output -raw pipeline_config
+customer_id: customer-a
+identity_project_id: customer-a-iden-x1
+state_project_id: customer-a-stat-x1
+workload_identity_provider: projects/123456789012/locations/global/workloadIdentityPools/github/providers/github

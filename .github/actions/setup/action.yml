@@ -1,0 +1,31 @@
+# Installs foundationctl from the same framework commit as the calling workflow.
+# GitHub downloads this repository to run the action, so no checkout or stored token is needed.
+name: Set up foundationctl
+description: Installs foundationctl and the pinned tools it needs, before any credentials exist.
+
+inputs:
+  tools:
+    description: Space-separated tool names from scripts/tools.lock.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.10.4"
+        enable-cache: false
+    - name: Install
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+      run: |
+        set -euo pipefail
+        framework="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
+        cd "$framework" # so that nothing in the calling repository configures uv
+        uv sync --frozen --no-dev --quiet
+        if [[ -n "$TOOLS" ]]; then
+          read -ra names <<<"$TOOLS"
+          "$framework/scripts/install-tools.sh" "${names[@]}"
+        fi
+        echo "$framework/.venv/bin" >>"$GITHUB_PATH"
