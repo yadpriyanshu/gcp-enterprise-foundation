@@ -1,0 +1,54 @@
+# What the compliance scan expects to find in the live organization.
+
+# Labels that every foundation project must carry.
+required_labels: [customer_id, environment, application, cost_center, owner]
+
+# Roles that give broad control, or that can be used to gain it. On a folder, project or
+# resource only the accounts in customer.yaml may hold them. No role here may also be in
+# grantable_roles.yaml; a test compares the two files.
+privileged_roles:
+  - roles/owner
+  - roles/editor
+  - roles/iam.admin
+  - roles/iam.organizationRoleAdmin
+  - roles/iam.roleAdmin
+  - roles/iam.securityAdmin
+  - roles/iam.serviceAccountAdmin
+  - roles/iam.serviceAccountKeyAdmin
+  - roles/iam.serviceAccountTokenCreator
+  - roles/iam.workloadIdentityPoolAdmin
+  - roles/orgpolicy.policyAdmin
+  - roles/resourcemanager.folderAdmin
+  - roles/resourcemanager.folderIamAdmin
+  - roles/resourcemanager.organizationAdmin
+  - roles/resourcemanager.projectIamAdmin
+
+# What bootstrap grants on the organization itself. A name without "roles/" is one of
+# bootstrap's own roles. A test compares this with bootstrap/main.tf.
+organization_access:
+  tf-verifier: [foundationScanReader]
+  tf-plan-organization:
+    - roles/resourcemanager.folderViewer
+    - roles/resourcemanager.tagViewer
+    - foundationProjectReader
+  tf-apply-organization:
+    - roles/resourcemanager.folderCreator
+    - roles/resourcemanager.folderEditor
+    - roles/resourcemanager.projectCreator
+    - roles/resourcemanager.tagViewer
+    - foundationProjectDeployer
+  tf-plan-orgpolicy: [roles/orgpolicy.policyViewer]
+  tf-apply-orgpolicy: [roles/orgpolicy.policyAdmin]
+  tf-plan-iam: [roles/iam.securityReviewer, foundationLoggingSettingsReader]
+  # Only with the conditions that limit which roles this account can grant, and where.
+  tf-apply-iam:
+    - roles/resourcemanager.folderIamAdmin
+    - roles/resourcemanager.projectIamAdmin
+    - foundationLoggingSettingsReader
+  tf-plan-security: [foundationFindingsReader, foundationLogSinkReader]
+  tf-apply-security: [foundationFindingsDeployer, foundationLogSinkDeployer]
+  tf-plan-observability: [foundationMonitoringReader]
+  tf-apply-observability: [foundationMonitoringDeployer]
+  # Only with the condition that limits them to cluster and backup projects.
+  tf-plan-backup: [foundationBackupReader]
+  tf-apply-backup: [foundationBackupDeployer]
