@@ -1,10 +1,10 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
+    "python_full_version >= '3.15' and extra == 'group-13-foundationctl-dev' and extra != 'group-13-foundationctl-scan'",
     "python_full_version >= '3.14' and extra != 'group-13-foundationctl-dev' and extra == 'group-13-foundationctl-scan'",
     "python_full_version < '3.14' and extra != 'group-13-foundationctl-dev' and extra == 'group-13-foundationctl-scan'",
-    "python_full_version >= '3.15' and extra == 'group-13-foundationctl-dev' and extra != 'group-13-foundationctl-scan'",
     "python_full_version < '3.15' and extra == 'group-13-foundationctl-dev' and extra != 'group-13-foundationctl-scan'",
     "extra != 'group-13-foundationctl-dev' and extra != 'group-13-foundationctl-scan'",
 ]
@@ -641,7 +641,7 @@ wheels = [
 
 [[package]]
 name = "checkov"
-version = "3.4.15"
+version = "3.4.16"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiodns" },
@@ -689,9 +689,9 @@ dependencies = [
     { name = "urllib3" },
     { name = "yarl" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e2/32/ef5b167631e6fdc8b75d8ea39fc9fa9a495f39b5fdb314d445c3eb623826/checkov-3.4.15.tar.gz", hash = "sha256:52e57271fd8a8e3920e46d20c51e83a9a4adeda57387c1a7d55bcac15da3455e", size = 1030776, upload-time = "2026-12-13T09:47:07.687Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/45/b6/78a0f6685befdfa5935df90c1a17461fb2fd3486ca69b5db479b7a8e5229/checkov-3.4.16.tar.gz", hash = "sha256:717f67a586af882c47f87547d52fa009c2c1a414b8e2fbe19327a7aff9bf5ff9", size = 1030849, upload-time = "2026-12-23T15:10:14.633Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0c/61/bb5fa89f6a6736abb3e8d6482e704d9a60424bd239a22e355f3cbf95f5a5/checkov-3.4.15-py3-none-any.whl", hash = "sha256:a317eefbf599a08d832dfce6bab33d38bcc229f1abdd3a818b6eccc3ffeb06f0", size = 2386900, upload-time = "2026-12-13T09:47:04.303Z" },
+    { url = "https://files.pythonhosted.org/packages/54/96/9b58b78995c30f9634343df8004190b883d7e9eb1c997c8844ba56962b56/checkov-3.4.16-py3-none-any.whl", hash = "sha256:a95ac79cca034a6c96a6a3e12607103e4d3380dd169c4ed02e1d6bf443fb1a38", size = 2386769, upload-time = "2026-12-23T15:10:05.954Z" },
 ]
 
 [[package]]
@@ -889,7 +889,7 @@ dev = [
     { name = "types-jsonschema" },
     { name = "types-pyyaml" },
 ]
-scan = [{ name = "checkov", specifier = "==3.4.15" }]
+scan = [{ name = "checkov", specifier = "==3.4.16" }]
 
 [[package]]
 name = "frozenlist"
@@ -2267,7 +2267,7 @@ source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "attrs" },
     { name = "rpds-py" },
-    { name = "typing-extensions", marker = "python_full_version < '3.13' or (extra == 'group-13-foundationctl-dev' and extra == 'group-13-foundationctl-scan')" },
+    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/22/f5/df4e9027acead3ecc63e50fe1e36aca1523e1719559c499951bb4b53188f/referencing-0.37.0.tar.gz", hash = "sha256:44aefc3142c5b842538163acb373e24cce6632bd54bdb01b21ad5863489f50d8", size = 78036, upload-time = "2025-10-13T15:30:48.871Z" }
 wheels = [

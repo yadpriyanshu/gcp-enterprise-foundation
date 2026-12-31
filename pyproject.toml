@@ -18,7 +18,7 @@ dev = [
   "types-pyyaml",
 ]
 # Separate, because its many dependencies would otherwise constrain ours.
-scan = ["checkov==3.4.15"]
+scan = ["checkov==3.4.16"]
 
 [tool.uv]
 conflicts = [[{ group = "dev" }, { group = "scan" }]]
